@@ -8,6 +8,9 @@
 | Zhuohan Li | Distributed training, Alpa | UC Berkeley | — |
 | Abdullah Gharaibeh | Kueue, batch scheduling on k8s | Google | — |
 | Yuki Iwai | Kueue, workload APIs | Japan | — |
+| Aldo Culquicondor | Kueue, kube-scheduler | Google | — |
+| Marcin Wielgus | Kueue, autoscaling | Google | — |
+| Ion Stoica | vLLM, Ray, distributed systems | UC Berkeley | — |
 
 ## Labs
 | Lab | Institution | Cluster / project |
