@@ -5,3 +5,8 @@ Subfield: GPU scheduling / multi-tenancy
 - Days 22-40: benchmark harness design + spot node stood up
 - Days 41-70: run the benchmark, write it up, publish
 - Days 71-90: 3 upstream PRs, 1 meetup talk abstract
+
+## Tomorrow 
+- [ ] Paper 2: Orca (continuous batching), usenix.org/conference/osdi22/presentation/yu
+- [ ] notes/kueue-concepts.md — 6 questions, then the gap question
+- [ ] 3 names into targets.md, 2 lines into problems.md
