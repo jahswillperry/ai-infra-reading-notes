@@ -1,39 +1,43 @@
-**0001**
+# 0001 — vLLM / PagedAttention
 
-arxiv 2309.06180 — 7 dec
+- Paper: https://arxiv.org/abs/2309.06180
+- Read: 2026-12-07
+- Note: rushed, ~15 min before the 12:00. Started at §4.3 not §1, so the order is off.
 
-rushed, ~15min before the 12:00. started at §4.3 not §1, so order's off
+## What it does
 
-**what it does**
+First read of the abstract, "memory waste in serving", thought they meant batching overhead. Not it. It's the KV cache.
 
-first read of the abstract: "memory waste in serving" - thought they meant batching overhead. not it. it's the kv cache
+KV cache is everything the model already attended over and has to stay resident. Standard serving allocates it as one contiguous run per sequence, sized for the worst case, so you pay for a 4k sequence even when it stops at 200, and the tail can't be handed back. Contiguous is the whole problem.
 
-kv cache = everything the model already attended over, has to stay resident. standard serving allocates it as one contiguous run per sequence, sized for the worst case, so you pay for a 4k seq even when it stops at 200 and you can't hand the tail back. contiguous is the whole problem
+PagedAttention cuts the cache into fixed blocks. Blocks land anywhere in the pool. The block table does logical→physical so attention still resolves. Nothing has to sit beside anything.
 
-pagedattn cuts the cache into fixed blocks. blocks land anywhere in the pool. block table does logical→physical so attention still resolves. nothing has to sit beside anything
+You stop pre-reserving. That's the entire trick — no clever compute, just not holding memory you might never use. ~4% waste on their trace, but their trace.
 
-you stop pre-reserving. that's the entire trick. no clever compute, just not holding memory you might never use. ~4% waste on their trace but their trace
+The block table is per-sequence and refcounted, and blocks are shareable across sequences with a common prefix. That's what makes copy-on-write and preemption viable: drop the ref, blocks return to the pool, the sequence re-runs from its last full block later. Cheap preempt. Not free, a 4k re-run is real time.
 
-block table is per-seq and refcounted, blocks shareable across seqs with a common prefix. that's what makes copy-on-write and preemption viable - drop the ref, blocks return to the pool, seq re-runs from the last full block later. cheap preempt. not free, a 4k re-run is real time
+Inverter beeped twice, unplugged the phone to save it.
 
-inverter beeped twice, unplugged the phone to save it
+## Why it matters for scheduling
 
-**why it matters for scheduling**
+^^ the thing I actually want to chase. Memory is the ceiling on concurrency and you can hit that ceiling with the GPU sitting idle. Paged alloc raises the ceiling. It does not decide who gets to sit under it.
 
-^^ the thing I actually want to chase. mem is the ceiling on concurrency and you can hit that ceiling with the gpu sitting idle. paged alloc raises the ceiling. it does not decide who gets to sit under it
+## Test
 
-**test**
+10 tenants, one GPU. Tenants 1–3 short in, short out. 4–6 long prompt, 2k+. 7–8 short prompt, forced long generation. 9–10 long both ways.
 
-10 tenants, 1 gpu. 1-3 short/short, 4-6 long prompt 2k+, 7-8 short prompt force long gen, 9-10 long both. peak blocks per tenant, tok/s, p99, preempt count, ttft on the small ones as the big ones ramp. then let 9 pin the pool and watch who goes first
+Measure peak blocks per tenant, tok/s, p99, preempt count, and TTFT on the small tenants as the big ones ramp. Then let tenant 9 pin the pool and watch who goes first.
 
-**open**
+## Open
 
-never got to the quota side. TODO: how do you actually cap a tenant's blocks. admission control? per-tenant block budget? does vllm even expose
+Never got to the quota side. TODO: how do you actually cap a tenant's blocks. Admission control? Per-tenant block budget? Does vLLM even expose it.
 
-1. fairness - does pagedattn do any of it or is it purely capacity with a scheduler bolted on top. pretty sure the latter, paper doesn't claim otherwise, so it's my problem not theirs
-2. tail latency under frequent preemption
-3. ~~does one tenant starve the rest~~ yes, trivially. that's the whole motivation for 1
+1. Fairness — does PagedAttention do any of it, or is it purely capacity with a scheduler bolted on top. Pretty sure the latter, the paper doesn't claim otherwise, so it's my problem not theirs.
+2. Tail latency under frequent preemption.
+3. ~~Does one tenant starve the rest~~ Yes, trivially. That's the whole motivation for 1.
 
-**look up**
+## Look up
 
-khali's note on the block quota patch, does it exist or did i imagine it. re-read §5 evals properly when data comes back. also someone down the corridor is running a gen and it's drowning out the fan
+- Khali's note on the block quota patch. Does it exist or did I imagine it.
+- Re-read §5 evals properly when data comes back.
+- Someone down the corridor is running a gen and it's drowning out the fan.
