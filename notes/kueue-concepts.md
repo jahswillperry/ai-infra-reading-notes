@@ -12,7 +12,7 @@ against a hardware class instead of raw nodes.
 ## Q2 — ClusterQueue vs LocalQueue
 ClusterQueue holds the quota and the flavors. LocalQueue is the
 namespace-scoped pointer into it so teams don't touch the cluster
-object. Budget on one side, door on the other.
+object. Budget on one side, door on the other..
 
 ## Q3 — admission ordering
 Workloads wait in the ClusterQueue and get admitted in order until
